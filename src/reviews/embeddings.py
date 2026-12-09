@@ -34,8 +34,12 @@ def load_encoder():
     from transformers import AutoModel, AutoTokenizer
 
     # use_safetensors: never fall back to a pickled .bin checkpoint.
+    # use_kernels=False: from transformers 5.26 the default is to swap layers for compiled
+    # kernels fetched from the Hub, which the pinned revision doesn't cover.
     tokenizer = AutoTokenizer.from_pretrained(MODEL, revision=REVISION)
-    model = AutoModel.from_pretrained(MODEL, revision=REVISION, use_safetensors=True)
+    model = AutoModel.from_pretrained(
+        MODEL, revision=REVISION, use_safetensors=True, use_kernels=False
+    )
     model.eval()
     return tokenizer, model
 
