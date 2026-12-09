@@ -1,3 +1,6 @@
+import sys
+import types
+
 import numpy as np
 import pytest
 import torch
@@ -79,3 +82,24 @@ def test_cache_file_is_not_a_pickle(tmp_path):
     np.load(path, allow_pickle=False)
     with pytest.raises(ValueError):
         np.save(tmp_path / "bad.npy", np.array([object()]), allow_pickle=False)
+
+
+def test_the_encoder_loads_pinned_safetensors_without_hub_kernels(monkeypatch):
+    calls = []
+
+    class Recorder:
+        @classmethod
+        def from_pretrained(cls, *args, **kwargs):
+            calls.append((cls.__name__, args, kwargs))
+            return types.SimpleNamespace(eval=lambda: None)
+
+    fake = types.ModuleType("transformers")
+    fake.AutoModel = type("AutoModel", (Recorder,), {})
+    fake.AutoTokenizer = type("AutoTokenizer", (Recorder,), {})
+    monkeypatch.setitem(sys.modules, "transformers", fake)
+
+    embeddings.load_encoder()
+    model_call = next(kwargs for name, _, kwargs in calls if name == "AutoModel")
+    assert all(kwargs["revision"] == embeddings.REVISION for _, _, kwargs in calls)
+    assert model_call["use_safetensors"] is True
+    assert model_call["use_kernels"] is False
